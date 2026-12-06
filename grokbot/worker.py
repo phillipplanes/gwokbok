@@ -9,7 +9,7 @@ def run_worker(name, max_tasks=None):
     worker = store.get_worker(name)
     if not worker:
         return {"error": f"no worker named '{name}'"}
-    engine = get_engine()
+    engine = get_engine(model=worker.get("model"))
     store.set_worker_status(name, "working")
     done, failed = 0, 0
     try:

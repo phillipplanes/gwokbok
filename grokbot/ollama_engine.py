@@ -28,12 +28,21 @@ class OllamaUnavailable(Exception):
     pass
 
 
-class OllamaEngine:
-    name = f"ollama:{MODEL}"
+def list_models(url=OLLAMA_URL):
+    """Return the names of models installed on the local Ollama server."""
+    try:
+        with urllib.request.urlopen(url.rstrip("/") + "/api/tags", timeout=2) as resp:
+            data = json.loads(resp.read().decode())
+        return sorted(m["name"] for m in data.get("models", []))
+    except Exception:
+        return []
 
+
+class OllamaEngine:
     def __init__(self, url=OLLAMA_URL, model=MODEL):
         self.url = url.rstrip("/")
         self.model = model
+        self.name = f"ollama:{model}"
 
     def _post(self, path, payload):
         req = urllib.request.Request(
@@ -46,13 +55,8 @@ class OllamaEngine:
             return json.loads(resp.read().decode())
 
     def available(self):
-        try:
-            with urllib.request.urlopen(self.url + "/api/tags", timeout=2) as resp:
-                data = json.loads(resp.read().decode())
-            models = [m["name"].split(":")[0] for m in data.get("models", [])]
-            return self.model.split(":")[0] in models
-        except Exception:
-            return False
+        installed = {m.split(":")[0] for m in list_models(self.url)}
+        return bool(installed) and self.model.split(":")[0] in installed
 
     def execute(self, worker_name, task):
         worker = store.get_worker(worker_name) or {}

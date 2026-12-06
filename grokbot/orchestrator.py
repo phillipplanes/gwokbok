@@ -6,10 +6,10 @@ from .worker import run_all_workers, run_worker
 
 
 class Orchestrator:
-    def create_worker(self, name, role="generalist"):
+    def create_worker(self, name, role="generalist", model=None):
         if store.get_worker(name):
             raise ValueError(f"worker '{name}' already exists")
-        return store.create_worker(name, role)
+        return store.create_worker(name, role, model)
 
     def assign(self, worker_name, title, description=""):
         if not store.get_worker(worker_name):

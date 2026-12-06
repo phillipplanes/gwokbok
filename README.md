@@ -38,7 +38,9 @@ python3 -m grokbot status
   default `http://127.0.0.1:11434`); otherwise it falls back to a
   deterministic offline engine. Force either with `GROKBOT_ENGINE=ollama|local|auto`.
   Ollama-powered workers can emit `PING`/`DELEGATE`/`SPAWN` directives to
-  message, delegate, and create bots.
+  message, delegate, and create bots. Each bot can use its own installed
+  model: `worker create --model mistral`, the model dropdown in the
+  dashboard, or `python3 -m grokbot models` to list installed models.
 - **Dashboard** (`grokbot/server.py`, `grokbot/dashboard.html`) — web UI bound
   to `127.0.0.1` only: create bots with name/role/initial assignment, assign
   tasks, message bots, run all bots, and watch live status, tasks, and the
@@ -59,7 +61,8 @@ python3 -m grokbot status
 ## CLI reference
 
 ```
-python3 -m grokbot worker create <name> [--role R]
+python3 -m grokbot worker create <name> [--role R] [--model M]
+python3 -m grokbot models
 python3 -m grokbot worker list
 python3 -m grokbot task assign <worker> <title> [--description D]
 python3 -m grokbot task list [--worker W]
@@ -75,7 +78,8 @@ python3 -m grokbot serve [--port N]
 
 ```
 GET  /api/status           workers + tasks + messages + active engine
-POST /api/workers          {name, role}
+GET  /api/models           models installed on the local Ollama server
+POST /api/workers          {name, role, model?}
 POST /api/tasks            {worker, title, description?}
 POST /api/messages         {from, to, body}
 POST /api/run              {worker?}   run one bot or all bots

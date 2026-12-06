@@ -29,7 +29,10 @@ def build_parser():
     wc = wsub.add_parser("create", help="create a new worker")
     wc.add_argument("name")
     wc.add_argument("--role", default="generalist")
+    wc.add_argument("--model", default=None, help="ollama model for this worker")
     wsub.add_parser("list", help="list workers")
+
+    sub.add_parser("models", help="list models installed on the local Ollama server")
 
     t = sub.add_parser("task", help="manage tasks")
     tsub = t.add_subparsers(dest="action", required=True)
@@ -66,7 +69,13 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     if args.command == "worker" and args.action == "create":
-        _print(orch.create_worker(args.name, args.role))
+        _print(orch.create_worker(args.name, args.role, args.model))
+    elif args.command == "models":
+        import os
+
+        from .ollama_engine import list_models
+
+        _print({"models": list_models(), "default": os.environ.get("GROKBOT_MODEL", "llama3.2")})
     elif args.command == "worker" and args.action == "list":
         _print(store.list_workers())
     elif args.command == "task" and args.action == "assign":

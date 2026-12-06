@@ -40,7 +40,8 @@
 <form onsubmit="return createBot(event)">
   <input id="botName" placeholder="bot name" required>
   <input id="botRole" placeholder="role (e.g. researcher)" value="generalist">
-  <input id="botTask" placeholder="initial assignment (optional)">
+  <select id="botModel" title="ollama model"><option value="">default model</option></select>
+  <input id="botTask" placeholder="initial assignment (optional)" style="flex:1">
   <button type="submit">create bot</button>
 </form>
 
@@ -92,8 +93,14 @@ async function refresh() {
   $("pending").textContent = s.pending_tasks;
   $("workers").innerHTML = s.workers.map(w => `
     <div class="card"><h3>${esc(w.name)}<span class="badge ${w.status}">${w.status}</span></h3>
-    <div class="role">${esc(w.role)}</div>
+    <div class="role">${esc(w.role)}${w.model ? " &middot; " + esc(w.model) : ""}</div>
     <div>${w.pending_tasks} pending task(s) &middot; ${w.unread_messages} unread msg(s)</div></div>`).join("");
+  try {
+    const m = await api("/api/models");
+    const cur = $("botModel").value;
+    $("botModel").innerHTML = '<option value="">default model (' + esc(m.default) + ')</option>' +
+      m.models.map(x => `<option ${x === cur ? "selected" : ""}>${esc(x)}</option>`).join("");
+  } catch (e) { /* ollama offline: keep default option */ }
   const opts = s.workers.map(w => `<option>${esc(w.name)}</option>`).join("");
   $("taskWorker").innerHTML = opts; $("msgFrom").innerHTML = opts; $("msgTo").innerHTML = opts;
   $("tasks").querySelector("tbody").innerHTML = s.tasks.map(t => `
@@ -109,7 +116,8 @@ function esc(s) { return String(s ?? "").replace(/[&<>"']/g,
 
 async function createBot(e) { e.preventDefault();
   try {
-    await api("/api/workers", {name: $("botName").value.trim(), role: $("botRole").value.trim()});
+    await api("/api/workers", {name: $("botName").value.trim(), role: $("botRole").value.trim(),
+      model: $("botModel").value || null});
     const task = $("botTask").value.trim();
     if (task) await api("/api/tasks", {worker: $("botName").value.trim(), title: task});
     toast("bot created"); $("botName").value = ""; $("botTask").value = ""; refresh();

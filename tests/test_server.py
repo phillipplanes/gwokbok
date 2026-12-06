@@ -67,6 +67,18 @@ class ServerTest(unittest.TestCase):
         self.assertIn("tasks", data)
         self.assertIn("engine", data)
 
+    def test_models_endpoint(self):
+        status, body = self._get("/api/models")
+        self.assertEqual(status, 200)
+        data = json.loads(body)
+        self.assertIn("models", data)
+        self.assertIn("default", data)
+
+    def test_worker_with_model(self):
+        status, worker = self._post("/api/workers", {"name": "modelbot", "role": "tester", "model": "mistral"})
+        self.assertEqual(status, 200)
+        self.assertEqual(worker["model"], "mistral")
+
     def test_invalid_worker_returns_400(self):
         try:
             self._post("/api/tasks", {"worker": "ghost", "title": "x"})

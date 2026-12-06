@@ -103,19 +103,20 @@ class LocalEngine:
         return f"sent message to {target}: {body}"
 
 
-def get_engine():
+def get_engine(model=None):
     """Pick the worker brain.
 
     GROKBOT_ENGINE=local   -> always the deterministic offline engine
     GROKBOT_ENGINE=ollama  -> Ollama if reachable, else offline fallback
     GROKBOT_ENGINE=auto (default) -> Ollama if reachable, else offline
+    `model` overrides GROKBOT_MODEL for this worker (per-bot model choice).
     """
     backend = os.environ.get("GROKBOT_ENGINE", "auto")
     if backend in ("ollama", "auto"):
         try:
             from .ollama_engine import OllamaEngine
 
-            engine = OllamaEngine()
+            engine = OllamaEngine(model=model or os.environ.get("GROKBOT_MODEL", "llama3.2"))
             if engine.available():
                 return engine
         except Exception:

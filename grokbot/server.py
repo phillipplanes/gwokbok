@@ -82,6 +82,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/api/status":
             return self._json(_status_payload())
+        if parsed.path == "/api/models":
+            from .ollama_engine import list_models
+
+            return self._json({"models": list_models(), "default": os.environ.get("GROKBOT_MODEL", "llama3.2")})
         if parsed.path == "/api/inbox":
             worker = parse_qs(parsed.query).get("worker", [None])[0]
             if not worker:
@@ -97,7 +101,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._error("invalid JSON body")
         try:
             if parsed.path == "/api/workers":
-                return self._json(orch.create_worker(data["name"], data.get("role", "generalist")))
+                return self._json(orch.create_worker(
+                    data["name"], data.get("role", "generalist"), data.get("model")))
             if parsed.path == "/api/tasks":
                 return self._json({"task_id": orch.assign(
                     data["worker"], data["title"], data.get("description", ""))})

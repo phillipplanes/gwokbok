@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS workers (
     name TEXT NOT NULL UNIQUE,
     role TEXT NOT NULL DEFAULT 'generalist',
     status TEXT NOT NULL DEFAULT 'idle',
+    model TEXT,
     created_at REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS tasks (
@@ -51,16 +52,19 @@ def connect():
     conn.execute("PRAGMA foreign_keys = ON")
     with _lock:
         conn.executescript(_SCHEMA)
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(workers)")}
+        if "model" not in cols:
+            conn.execute("ALTER TABLE workers ADD COLUMN model TEXT")
     return conn
 
 
 # --- workers ---
 
-def create_worker(name, role="generalist"):
+def create_worker(name, role="generalist", model=None):
     with connect() as conn:
         conn.execute(
-            "INSERT INTO workers (name, role, status, created_at) VALUES (?, ?, 'idle', ?)",
-            (name, role, time.time()),
+            "INSERT INTO workers (name, role, status, model, created_at) VALUES (?, ?, 'idle', ?, ?)",
+            (name, role, model, time.time()),
         )
     return get_worker(name)
 
