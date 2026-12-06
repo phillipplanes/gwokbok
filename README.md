@@ -9,6 +9,12 @@ message bus. No network, no cloud APIs — all state lives in a SQLite file
 
 ```bash
 cd /workspace/grokbot
+python3 -m grokbot serve          # dashboard UI at http://127.0.0.1:8734 (local only)
+```
+
+Or from the CLI:
+
+```bash
 python3 -m grokbot worker create researcher --role research
 python3 -m grokbot worker create writer --role writing
 python3 -m grokbot task assign researcher "echo gather facts about Mars"
@@ -26,9 +32,17 @@ python3 -m grokbot status
   executes them with the local engine, records the result.
 - **Message bus** (`grokbot/store.py`) — SQLite-backed inbox every worker can
   read; this is how workers talk to each other.
-- **Engine** (`grokbot/engine.py`) — the worker "brain". Ships with a
-  deterministic offline engine; set `GROKBOT_ENGINE=ollama` to plug in a local
-  Ollama model instead (falls back to the offline engine if unreachable).
+- **Engine** (`grokbot/engine.py`, `grokbot/ollama_engine.py`) — the worker
+  "brain". With Ollama running locally it uses your local model
+  (`GROKBOT_MODEL`, default `llama3.2`, server at `GROKBOT_OLLAMA_URL`,
+  default `http://127.0.0.1:11434`); otherwise it falls back to a
+  deterministic offline engine. Force either with `GROKBOT_ENGINE=ollama|local|auto`.
+  Ollama-powered workers can emit `PING`/`DELEGATE`/`SPAWN` directives to
+  message, delegate, and create bots.
+- **Dashboard** (`grokbot/server.py`, `grokbot/dashboard.html`) — web UI bound
+  to `127.0.0.1` only: create bots with name/role/initial assignment, assign
+  tasks, message bots, run all bots, and watch live status, tasks, and the
+  message bus. Port via `GROKBOT_PORT` or `--port`.
 
 ## Task language (understood by the default engine)
 
@@ -54,6 +68,18 @@ python3 -m grokbot msg inbox <worker> [--all]
 python3 -m grokbot run [worker]
 python3 -m grokbot status
 python3 -m grokbot bus
+python3 -m grokbot serve [--port N]
+```
+
+## Dashboard API (loopback only)
+
+```
+GET  /api/status           workers + tasks + messages + active engine
+POST /api/workers          {name, role}
+POST /api/tasks            {worker, title, description?}
+POST /api/messages         {from, to, body}
+POST /api/run              {worker?}   run one bot or all bots
+GET  /api/inbox?worker=W
 ```
 
 ## Tests

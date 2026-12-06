@@ -55,6 +55,9 @@ def build_parser():
 
     sub.add_parser("status", help="show workers, tasks, and message counts")
     sub.add_parser("bus", help="show the full message bus")
+
+    s = sub.add_parser("serve", help="start the local dashboard UI (127.0.0.1 only)")
+    s.add_argument("--port", type=int, default=None, help="override GROKBOT_PORT")
     return p, orch
 
 
@@ -83,6 +86,12 @@ def main(argv=None):
         _print(orch.status())
     elif args.command == "bus":
         _print(store.all_messages())
+    elif args.command == "serve":
+        from . import server
+
+        if args.port is not None:
+            server.PORT = args.port
+        server.main()
     return 0
 
 
