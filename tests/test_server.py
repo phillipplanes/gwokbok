@@ -79,6 +79,19 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(worker["model"], "mistral")
 
+    def test_summary_endpoint(self):
+        self._post("/api/workers", {"name": "sumbot", "role": "tester"})
+        self._post("/api/tasks", {"worker": "sumbot", "title": "note a finding"})
+        self._post("/api/run", {})
+        status, body = self._get("/api/summary")
+        self.assertEqual(status, 200)
+        data = json.loads(body)
+        self.assertIn("bots", data)
+        self.assertIn("engine", data)
+        bot = next(b for b in data["bots"] if b["name"] == "sumbot")
+        self.assertEqual(bot["tasks_done"], 1)
+        self.assertEqual(bot["recent_findings"][0]["result"], "a finding")
+
     def test_invalid_worker_returns_400(self):
         try:
             self._post("/api/tasks", {"worker": "ghost", "title": "x"})

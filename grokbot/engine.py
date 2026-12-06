@@ -56,7 +56,11 @@ class LocalEngine:
                 "  spawn <name> | <role>\n"
                 "  ping <worker> | <text>\n"
             )
-        return f"[{worker_name}] processed: {text}"
+        return (
+            f"[{worker_name}] processed task '{text}' "
+            f"(offline engine — no LLM available, so no analysis was produced; "
+            f"run Ollama or set GROKBOT_ENGINE=ollama for real results)"
+        )
 
     def _shell(self, command):
         try:

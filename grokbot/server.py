@@ -82,6 +82,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/api/status":
             return self._json(_status_payload())
+        if parsed.path == "/api/summary":
+            return self._json(orch.summary())
         if parsed.path == "/api/models":
             from .ollama_engine import list_models
 

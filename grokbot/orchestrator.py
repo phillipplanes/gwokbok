@@ -37,3 +37,41 @@ class Orchestrator:
             "tasks": store.list_tasks(),
             "pending_tasks": store.pending_count(),
         }
+
+    def summary(self, recent=5):
+        """Executive summary: what each bot has done, found, and said."""
+        bots = []
+        for w in store.list_workers():
+            tasks = store.list_tasks(worker=w["name"])
+            done = [t for t in tasks if t["status"] == "done"]
+            failed = [t for t in tasks if t["status"] == "failed"]
+            sent = [m for m in store.all_messages() if m["from_worker"] == w["name"]]
+            received = store.inbox(w["name"])
+            bots.append({
+                "name": w["name"],
+                "role": w["role"],
+                "model": w.get("model"),
+                "status": w["status"],
+                "tasks_done": len(done),
+                "tasks_failed": len(failed),
+                "tasks_pending": store.pending_count(w["name"]),
+                "messages_sent": len(sent),
+                "messages_received": len(received),
+                "recent_findings": [
+                    {"task": t["title"], "result": t["result"]} for t in done[-recent:]
+                ],
+            })
+        return {
+            "engine": self._engine_name(),
+            "pending_tasks": store.pending_count(),
+            "bots": bots,
+            "recent_messages": store.all_messages()[-10:],
+        }
+
+    def _engine_name(self):
+        from .engine import get_engine
+
+        try:
+            return get_engine().name
+        except Exception:
+            return "unknown"

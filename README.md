@@ -74,11 +74,18 @@ python3 -m grokbot bus
 python3 -m grokbot serve [--port N]
 ```
 
+## Executive summary
+
+```bash
+python3 -m grokbot summary      # or GET /api/summary; per-bot done/failed/pending,
+```                                # findings (recent task results) and message traffic
+
 ## Dashboard API (loopback only)
 
 ```
 GET  /api/status           workers + tasks + messages + active engine
 GET  /api/models           models installed on the local Ollama server
+GET  /api/summary          executive summary: per-bot activity, findings, messages
 POST /api/workers          {name, role, model?}
 POST /api/tasks            {worker, title, description?}
 POST /api/messages         {from, to, body}

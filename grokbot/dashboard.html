@@ -36,6 +36,9 @@
   &middot; <button onclick="runAll()">▶ run all bots</button>
   &middot; <label><input type="checkbox" id="auto" onclick="toggleAuto()"> auto-refresh</label></div>
 
+<h2>Executive summary</h2>
+<div id="summary" class="grid"></div>
+
 <h2>Create a bot</h2>
 <form onsubmit="return createBot(event)">
   <input id="botName" placeholder="bot name" required>
@@ -109,6 +112,18 @@ async function refresh() {
     <td>${esc(t.result || "")}</td></tr>`).join("");
   $("bus").querySelector("tbody").innerHTML = s.messages.map(m => `
     <tr><td>${m.id}</td><td>${esc(m.from_worker)}</td><td>${esc(m.to_worker)}</td><td>${esc(m.body)}</td></tr>`).join("");
+  try {
+    const sum = await api("/api/summary");
+    $("summary").innerHTML = sum.bots.map(b => `
+      <div class="card"><h3>${esc(b.name)}<span class="badge ${b.status}">${b.status}</span></h3>
+      <div class="role">${esc(b.role)}${b.model ? " &middot; " + esc(b.model) : ""} &middot; engine: ${esc(sum.engine)}</div>
+      <div>${b.tasks_done} done &middot; ${b.tasks_failed} failed &middot; ${b.tasks_pending} pending
+        &middot; ${b.messages_sent} sent / ${b.messages_received} received</div>
+      ${b.recent_findings.length ? `<details style="margin-top:6px"><summary>recent findings</summary>
+        ${b.recent_findings.map(f => `<div style="margin:6px 0"><b>${esc(f.task)}</b><pre style="white-space:pre-wrap;margin:4px 0">${esc(f.result || "")}</pre></div>`).join("")}
+      </details>` : ""}
+      </div>`).join("") || "<div class='card'>no bots yet</div>";
+  } catch (e) { $("summary").innerHTML = "<div class='card'>summary unavailable</div>"; }
 }
 
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g,

@@ -57,6 +57,7 @@ def build_parser():
     r.add_argument("worker", nargs="?", help="run one worker, or all if omitted")
 
     sub.add_parser("status", help="show workers, tasks, and message counts")
+    sub.add_parser("summary", help="executive summary: what each bot did, found, and said")
     sub.add_parser("bus", help="show the full message bus")
 
     s = sub.add_parser("serve", help="start the local dashboard UI (127.0.0.1 only)")
@@ -93,6 +94,8 @@ def main(argv=None):
         _print(orch.run(args.worker))
     elif args.command == "status":
         _print(orch.status())
+    elif args.command == "summary":
+        _print(orch.summary())
     elif args.command == "bus":
         _print(store.all_messages())
     elif args.command == "serve":
