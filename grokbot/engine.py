@@ -104,12 +104,20 @@ class LocalEngine:
 
 
 def get_engine():
-    backend = os.environ.get("GROKBOT_ENGINE", "local")
-    if backend == "ollama":
+    """Pick the worker brain.
+
+    GROKBOT_ENGINE=local   -> always the deterministic offline engine
+    GROKBOT_ENGINE=ollama  -> Ollama if reachable, else offline fallback
+    GROKBOT_ENGINE=auto (default) -> Ollama if reachable, else offline
+    """
+    backend = os.environ.get("GROKBOT_ENGINE", "auto")
+    if backend in ("ollama", "auto"):
         try:
             from .ollama_engine import OllamaEngine
 
-            return OllamaEngine()
+            engine = OllamaEngine()
+            if engine.available():
+                return engine
         except Exception:
             pass  # fall back to the offline engine
     return LocalEngine()

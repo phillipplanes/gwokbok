@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>grokbot dashboard</title>
+<style>
+  :root { color-scheme: dark; }
+  body { font-family: system-ui, sans-serif; background: #0f1115; color: #e6e6e6;
+         margin: 0; padding: 24px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 24px 0 8px; color: #9ab; }
+  .sub { color: #789; font-size: 13px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .card { background: #171a21; border: 1px solid #262b36; border-radius: 10px; padding: 14px; }
+  .card h3 { margin: 0 0 2px; font-size: 16px; }
+  .role { color: #8ab4f8; font-size: 12px; }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px;
+           background: #263243; color: #9ecbff; margin-left: 6px; }
+  .badge.working { background: #3a2f16; color: #ffd479; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #232733; }
+  th { color: #8fa; color: #8a93a6; font-weight: 600; }
+  form { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  input, select, button { background: #1d212b; color: #e6e6e6; border: 1px solid #2e3442;
+         border-radius: 6px; padding: 7px 10px; font-size: 13px; }
+  button { background: #2b4a75; border-color: #3a5f8f; cursor: pointer; }
+  button:hover { background: #35598c; }
+  .ok { color: #7ee2a0; } .fail { color: #ff8f8f; } .pend { color: #ffd479; }
+  #toast { position: fixed; bottom: 16px; right: 16px; background: #223; padding: 10px 14px;
+           border-radius: 8px; display: none; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>grokbot dashboard</h1>
+<div class="sub">engine: <span id="engine">?</span> &middot; pending tasks: <span id="pending">?</span>
+  &middot; <button onclick="runAll()">▶ run all bots</button>
+  &middot; <label><input type="checkbox" id="auto" onclick="toggleAuto()"> auto-refresh</label></div>
+
+<h2>Create a bot</h2>
+<form onsubmit="return createBot(event)">
+  <input id="botName" placeholder="bot name" required>
+  <input id="botRole" placeholder="role (e.g. researcher)" value="generalist">
+  <input id="botTask" placeholder="initial assignment (optional)">
+  <button type="submit">create bot</button>
+</form>
+
+<h2>Bots</h2>
+<div class="grid" id="workers"></div>
+
+<h2>Assign a task</h2>
+<form onsubmit="return assignTask(event)">
+  <select id="taskWorker"></select>
+  <input id="taskTitle" placeholder="task" required style="flex:1">
+  <button type="submit">assign</button>
+</form>
+
+<h2>Message a bot</h2>
+<form onsubmit="return sendMsg(event)">
+  <select id="msgFrom"></select>
+  <select id="msgTo"></select>
+  <input id="msgBody" placeholder="message" required style="flex:1">
+  <button type="submit">send</button>
+</form>
+
+<h2>Tasks</h2>
+<table id="tasks"><thead><tr><th>#</th><th>task</th><th>bot</th><th>status</th><th>result</th></tr></thead>
+<tbody></tbody></table>
+
+<h2>Message bus</h2>
+<table id="bus"><thead><tr><th>#</th><th>from</th><th>to</th><th>message</th></tr></thead><tbody></tbody></table>
+
+<div id="toast"></div>
+<script>
+const $ = id => document.getElementById(id);
+let timer = null;
+
+async function api(path, body) {
+  const opts = body ? {method: "POST", headers: {"Content-Type": "application/json"},
+                       body: JSON.stringify(body)} : {};
+  const r = await fetch(path, opts);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.display = "block";
+  setTimeout(() => t.style.display = "none", 2500); }
+
+async function refresh() {
+  const s = await api("/api/status");
+  $("engine").textContent = s.engine;
+  $("pending").textContent = s.pending_tasks;
+  $("workers").innerHTML = s.workers.map(w => `
+    <div class="card"><h3>${esc(w.name)}<span class="badge ${w.status}">${w.status}</span></h3>
+    <div class="role">${esc(w.role)}</div>
+    <div>${w.pending_tasks} pending task(s) &middot; ${w.unread_messages} unread msg(s)</div></div>`).join("");
+  const opts = s.workers.map(w => `<option>${esc(w.name)}</option>`).join("");
+  $("taskWorker").innerHTML = opts; $("msgFrom").innerHTML = opts; $("msgTo").innerHTML = opts;
+  $("tasks").querySelector("tbody").innerHTML = s.tasks.map(t => `
+    <tr><td>${t.id}</td><td>${esc(t.title)}</td><td>${esc(t.assigned_worker)}</td>
+    <td class="${t.status === "done" ? "ok" : t.status === "failed" ? "fail" : "pend"}">${t.status}</td>
+    <td>${esc(t.result || "")}</td></tr>`).join("");
+  $("bus").querySelector("tbody").innerHTML = s.messages.map(m => `
+    <tr><td>${m.id}</td><td>${esc(m.from_worker)}</td><td>${esc(m.to_worker)}</td><td>${esc(m.body)}</td></tr>`).join("");
+}
+
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+async function createBot(e) { e.preventDefault();
+  try {
+    await api("/api/workers", {name: $("botName").value.trim(), role: $("botRole").value.trim()});
+    const task = $("botTask").value.trim();
+    if (task) await api("/api/tasks", {worker: $("botName").value.trim(), title: task});
+    toast("bot created"); $("botName").value = ""; $("botTask").value = ""; refresh();
+  } catch (err) { toast(err.message); } return false; }
+
+async function assignTask(e) { e.preventDefault();
+  try { await api("/api/tasks", {worker: $("taskWorker").value, title: $("taskTitle").value.trim()});
+    toast("task assigned"); $("taskTitle").value = ""; refresh();
+  } catch (err) { toast(err.message); } return false; }
+
+async function sendMsg(e) { e.preventDefault();
+  try { await api("/api/messages", {from: $("msgFrom").value, to: $("msgTo").value,
+    body: $("msgBody").value.trim()}); toast("message sent"); $("msgBody").value = ""; refresh();
+  } catch (err) { toast(err.message); } return false; }
+
+async function runAll() { try { await api("/api/run", {}); toast("bots ran"); refresh();
+  } catch (err) { toast(err.message); } }
+
+function toggleAuto() { if ($("auto").checked) { refresh(); timer = setInterval(refresh, 2000); }
+  else clearInterval(timer); }
+
+refresh();
+</script>
+</body>
+</html>
